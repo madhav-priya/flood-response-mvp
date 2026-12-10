@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+python scripts/update_handover.py
+git add HANDOVER.md

@@ -1,0 +1,8 @@
+{
+  "scenario_underpass_flood": ["E34"],
+  "scenario_kadubeesanahalli_block": ["E13", "E14"],
+  "scenario_panathur_flood": ["E38", "E44"],
+  "scenario_marathahalli_bridge": ["E19", "E20", "E38"],
+  "scenario_bellandur_roadblock": ["E07", "E32"],
+  "scenario_clear_orr": []
+}

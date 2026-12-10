@@ -1,0 +1,122 @@
+[
+  {
+    "id": "TC01",
+    "scenario_id": "scenario_underpass_flood",
+    "report_text": "Floodwater is covering the Outer Ring Road Bellandur underpass by Sakra World Hospital. A car is stuck.",
+    "ground_truth": {
+      "hazard_type": "flood",
+      "severity": "high",
+      "location_node_id": "N11",
+      "closed_edge_ids": ["E34"],
+      "road_blocked": true
+    }
+  },
+  {
+    "id": "TC02",
+    "scenario_id": "scenario_kadubeesanahalli_block",
+    "report_text": "A lorry has jackknifed across the Outer Ring Road at the Kadubeesanahalli Outer Ring Road Junction.",
+    "ground_truth": {
+      "hazard_type": "roadblock",
+      "severity": "high",
+      "location_node_id": "N16",
+      "closed_edge_ids": ["E13", "E14"],
+      "road_blocked": true
+    }
+  },
+  {
+    "id": "TC03",
+    "scenario_id": "scenario_panathur_flood",
+    "report_text": "Water is rising at Panathur Road Underpass and traffic cannot pass the flooded section.",
+    "ground_truth": {
+      "hazard_type": "flood",
+      "severity": "medium",
+      "location_node_id": "N22",
+      "closed_edge_ids": ["E38", "E44"],
+      "road_blocked": true
+    }
+  },
+  {
+    "id": "TC04",
+    "scenario_id": "scenario_marathahalli_bridge",
+    "report_text": "Police have closed Marathahalli Bridge Road near Marathahalli Bridge Junction after a collision.",
+    "ground_truth": {
+      "hazard_type": "roadblock",
+      "severity": "high",
+      "location_node_id": "N23",
+      "closed_edge_ids": ["E19", "E20", "E38"],
+      "road_blocked": true
+    }
+  },
+  {
+    "id": "TC05",
+    "scenario_id": "scenario_bellandur_roadblock",
+    "report_text": "A fallen tree is blocking Green Glen Layout Road by Bellandur Lake Underpass.",
+    "ground_truth": {
+      "hazard_type": "roadblock",
+      "severity": "medium",
+      "location_node_id": "N09",
+      "closed_edge_ids": ["E07", "E32"],
+      "road_blocked": true
+    }
+  },
+  {
+    "id": "TC06",
+    "scenario_id": "scenario_clear_orr",
+    "report_text": "The caller reports wet pavement on Outer Ring Road near Sakra World Hospital, but says the water has receded and both lanes are open.",
+    "ground_truth": {
+      "hazard_type": "other",
+      "severity": "low",
+      "location_node_id": "N14",
+      "closed_edge_ids": [],
+      "road_blocked": false
+    }
+  },
+  {
+    "id": "TC07",
+    "scenario_id": "scenario_underpass_flood",
+    "report_text": "Water everywhere at the Bellandur underpass on Outer Ring Road. Cars stopped, not sure how deep.",
+    "ground_truth": {
+      "hazard_type": "flood",
+      "severity": "high",
+      "location_node_id": "N11",
+      "closed_edge_ids": ["E34"],
+      "road_blocked": true
+    }
+  },
+  {
+    "id": "TC08",
+    "scenario_id": "scenario_kadubeesanahalli_block",
+    "report_text": "Big truck stuck on Kadubeesanahali Road near the Outer Ring Road junction; traffic is backed up.",
+    "ground_truth": {
+      "hazard_type": "roadblock",
+      "severity": "high",
+      "location_node_id": "N16",
+      "closed_edge_ids": ["E13", "E14"],
+      "road_blocked": true
+    }
+  },
+  {
+    "id": "TC09",
+    "scenario_id": "scenario_panathur_flood",
+    "report_text": "Panathur Road Underpass looks flooded and a car is stopped, although one caller says the road is still open.",
+    "ground_truth": {
+      "hazard_type": "flood",
+      "severity": "medium",
+      "location_node_id": "N22",
+      "closed_edge_ids": ["E38", "E44"],
+      "road_blocked": true
+    }
+  },
+  {
+    "id": "TC10",
+    "scenario_id": "scenario_clear_orr",
+    "report_text": "Outer Ring Road is clear near Sakra World Hospital. No flooding, collision, or road closure was observed.",
+    "ground_truth": {
+      "hazard_type": "other",
+      "severity": "low",
+      "location_node_id": "N14",
+      "closed_edge_ids": [],
+      "road_blocked": false
+    }
+  }
+]

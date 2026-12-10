@@ -1,0 +1,62 @@
+{
+  "scenario_underpass_flood": {
+    "hazard_type": "flood",
+    "severity": "high",
+    "location_text": "Outer Ring Road Bellandur Underpass",
+    "road_blocked": true,
+    "blocked_roads": ["Outer Ring Road"],
+    "supporting_quote": "underpass",
+    "confidence": 0.88,
+    "uncertain_fields": []
+  },
+  "scenario_kadubeesanahalli_block": {
+    "hazard_type": "roadblock",
+    "severity": "high",
+    "location_text": "Kadubeesanahalli Outer Ring Road Junction",
+    "road_blocked": true,
+    "blocked_roads": ["Outer Ring Road"],
+    "supporting_quote": "Outer Ring Road",
+    "confidence": 0.84,
+    "uncertain_fields": []
+  },
+  "scenario_panathur_flood": {
+    "hazard_type": "flood",
+    "severity": "medium",
+    "location_text": "Panathur Road Underpass",
+    "road_blocked": true,
+    "blocked_roads": ["Panathur Road"],
+    "supporting_quote": "Panathur Road Underpass",
+    "confidence": 0.79,
+    "uncertain_fields": ["severity"]
+  },
+  "scenario_marathahalli_bridge": {
+    "hazard_type": "roadblock",
+    "severity": "high",
+    "location_text": "Marathahalli Bridge Junction",
+    "road_blocked": true,
+    "blocked_roads": ["Marathahalli Bridge Road"],
+    "supporting_quote": "Marathahalli Bridge Road",
+    "confidence": 0.91,
+    "uncertain_fields": []
+  },
+  "scenario_bellandur_roadblock": {
+    "hazard_type": "roadblock",
+    "severity": "medium",
+    "location_text": "Bellandur Lake Underpass",
+    "road_blocked": true,
+    "blocked_roads": ["Green Glen Layout Road"],
+    "supporting_quote": "Bellandur Lake Underpass",
+    "confidence": 0.77,
+    "uncertain_fields": []
+  },
+  "scenario_clear_orr": {
+    "hazard_type": "other",
+    "severity": "low",
+    "location_text": "Sakra World Hospital",
+    "road_blocked": false,
+    "blocked_roads": [],
+    "supporting_quote": "Outer Ring Road",
+    "confidence": 0.72,
+    "uncertain_fields": []
+  }
+}

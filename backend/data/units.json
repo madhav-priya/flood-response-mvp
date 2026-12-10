@@ -1,0 +1,20 @@
+[
+  {
+    "id": "UNIT_BELLANDUR",
+    "name": "Bellandur Response Unit",
+    "base_node_id": "N01",
+    "available": true
+  },
+  {
+    "id": "UNIT_KADUBEESANAHALLI",
+    "name": "Kadubeesanahalli Response Unit",
+    "base_node_id": "N15",
+    "available": true
+  },
+  {
+    "id": "UNIT_MARATHAHALLI",
+    "name": "Marathahalli Response Unit",
+    "base_node_id": "N30",
+    "available": true
+  }
+]
