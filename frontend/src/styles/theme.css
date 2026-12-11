@@ -1,0 +1,21 @@
+:root {
+  --navy: #04101e;
+  --panel: rgba(2, 12, 28, .76);
+  --panel-line: rgba(62, 230, 255, .28);
+  --cyan: #3ee6ff;
+  --gold: #ffc53d;
+  --red: #ff3b5c;
+  --red-soft: #ff6b85;
+  --green: #4ade80;
+  --text: #d9f6ff;
+  --muted: #8fb6c9;
+  --on-cyan: #021018;
+  --warn-bg: #ffc53d;
+  --warn-text: #1a1200;
+  font-family: "Rajdhani", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--navy);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}

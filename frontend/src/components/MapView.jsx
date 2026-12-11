@@ -1,47 +1,61 @@
+import { Fragment } from "react";
 import L from "leaflet";
 import {
-  CircleMarker,
+  Circle,
   MapContainer,
   Marker,
   Polyline,
-  Popup,
   TileLayer,
+  Tooltip,
+  ZoomControl,
 } from "react-leaflet";
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
 import "leaflet/dist/leaflet.css";
-
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
-
-const incidentIcon = L.divIcon({
-  className: "custom-map-marker incident-map-marker",
-  html: "<span>!</span>",
-  iconSize: [30, 30],
-  iconAnchor: [15, 15],
-});
-const unitIcon = L.divIcon({
-  className: "custom-map-marker unit-map-marker",
-  html: "<span>U</span>",
-  iconSize: [30, 30],
-  iconAnchor: [15, 15],
-});
 
 function routePositions(route) {
   return Array.isArray(route?.coordinates) ? route.coordinates : [];
 }
 
+function pointAtMidpoint(positions) {
+  if (!Array.isArray(positions) || positions.length < 2) return null;
+  const middle = Math.floor(positions.length / 2);
+  return positions[middle];
+}
+
+function routeLabel(title, subtitle, accent) {
+  return L.divIcon({
+    className: "map-callout-marker",
+    html: `<div class="map-callout" style="border-color:${accent}"><strong>${title}</strong><span>${subtitle}</span></div>`,
+    iconSize: [176, 48],
+    iconAnchor: [88, 24],
+  });
+}
+
+function markerIcon(className, label) {
+  return L.divIcon({
+    className: `custom-map-marker ${className}`,
+    html: `<span>${label}</span>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
 function MapView({
   graph,
   plan,
+  incidentId,
   incidentNodeId,
   activeClosureIds = [],
   routeMode = "both",
+  unitId,
+  zoneName,
 }) {
   const nodes = graph?.nodes || [];
   const edges = graph?.edges || [];
@@ -55,83 +69,149 @@ function MapView({
   const closed = new Set(activeClosureIds);
   const closureRoute = plan?.closure_aware;
   const baselineRoute = plan?.baseline;
-  const baseNodeId =
-    closureRoute?.node_ids?.[0] || baselineRoute?.node_ids?.[0] || null;
+  const closurePositions = routePositions(closureRoute);
+  const baselinePositions = routePositions(baselineRoute);
+  const baseNodeId = closureRoute?.node_ids?.[0] || baselineRoute?.node_ids?.[0] || null;
   const incidentNode =
     incidentNodeId ||
     closureRoute?.node_ids?.at(-1) ||
     baselineRoute?.node_ids?.at(-1);
   const showClosure = routeMode === "closure" || routeMode === "both";
   const showBaseline = routeMode === "baseline" || routeMode === "both";
+  const incidentNodeData = incidentNode ? nodeById.get(incidentNode) : null;
+  const unitNodeData = baseNodeId ? nodeById.get(baseNodeId) : null;
+  const incidentLabel = incidentId ? `INC-${String(incidentId).replace(/^INC-/i, "")}` : "INCIDENT";
+  const closureEdges = edges.filter((edge) => closed.has(edge.id));
 
   return (
     <div className="map-frame">
-      <MapContainer center={center} zoom={13} scrollWheelZoom className="map-canvas">
+      <MapContainer center={center} zoom={13} scrollWheelZoom zoomControl={false} className="map-canvas">
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution="&copy; OpenStreetMap contributors &copy; CARTO"
+          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          subdomains="abcd"
+          maxZoom={20}
         />
-        {edges.map((edge) => {
-          if (!closed.has(edge.id)) return null;
+        <ZoomControl position="bottomright" />
+
+        {closureEdges.map((edge) => {
           const from = nodeById.get(edge.from);
           const to = nodeById.get(edge.to);
           if (!from || !to) return null;
+          const positions = [[from.lat, from.lng], [to.lat, to.lng]];
+          const midpoint = pointAtMidpoint(positions);
+          const roadName = edge.road_name || edge.id;
           return (
-            <Polyline
-              key={`closed-${edge.id}`}
-              positions={[[from.lat, from.lng], [to.lat, to.lng]]}
-              pathOptions={{ color: "#c7363c", weight: 7, opacity: 0.9 }}
-            >
-              <Popup>{edge.road_name} · closed ({edge.id})</Popup>
-            </Polyline>
+            <Fragment key={`closed-${edge.id}`}>
+              <Circle
+                center={midpoint}
+                radius={75}
+                pathOptions={{
+                  color: "#1A73E8",
+                  fillColor: "#1A73E8",
+                  fillOpacity: 0.3,
+                  opacity: 0.9,
+                  weight: 2,
+                  dashArray: "6 6",
+                }}
+              />
+              <Polyline
+                positions={positions}
+                pathOptions={{ color: "#FF3B5C", weight: 9, opacity: 0.96, lineCap: "round", lineJoin: "round" }}
+              >
+                <Tooltip sticky>{roadName} · closed ({edge.id})</Tooltip>
+              </Polyline>
+              <Polyline
+                positions={positions}
+                pathOptions={{ color: "#FFFFFF", weight: 2, opacity: 0.95, dashArray: "6 6", lineCap: "round" }}
+              />
+              <Marker
+                position={midpoint}
+                icon={L.divIcon({
+                  className: "closure-no-entry",
+                  html: '<span aria-hidden="true"></span>',
+                  iconSize: [24, 24],
+                  iconAnchor: [12, 12],
+                })}
+              >
+                <Tooltip permanent direction="top" offset={[0, -12]}>
+                  <div className="map-tooltip-card road-tooltip"><strong>ROAD CLOSED</strong><span>{roadName}</span></div>
+                </Tooltip>
+              </Marker>
+            </Fragment>
           );
         })}
-        {showBaseline && routePositions(baselineRoute).length > 1 && (
-          <Polyline
-            positions={routePositions(baselineRoute)}
-            pathOptions={{ color: "#e58a2b", weight: 5, opacity: 0.9, dashArray: "9 8" }}
-          >
-            <Popup>Baseline route · ignores closures</Popup>
-          </Polyline>
+
+        {showBaseline && baselinePositions.length > 1 && (
+          <>
+            <Polyline
+              positions={baselinePositions}
+              pathOptions={{ color: "#04101E", weight: 8, opacity: 1, lineCap: "round", lineJoin: "round" }}
+            />
+            <Polyline
+              positions={baselinePositions}
+              pathOptions={{ color: "#FFC53D", weight: 4, opacity: 1, dashArray: "9 7", lineCap: "round", lineJoin: "round" }}
+            >
+              <Tooltip sticky>Standard route</Tooltip>
+            </Polyline>
+            <Marker
+              position={pointAtMidpoint(baselinePositions)}
+              icon={routeLabel(
+                "STANDARD",
+                `${baselineRoute?.eta_minutes == null ? "ETA unavailable" : `${Number(baselineRoute.eta_minutes).toFixed(1)} min`}${baselineRoute?.closed_edges_crossed?.length ? " · passes flood" : ""}`,
+                "#FFC53D",
+              )}
+              interactive={false}
+            />
+          </>
         )}
-        {showClosure && routePositions(closureRoute).length > 1 && (
-          <Polyline
-            positions={routePositions(closureRoute)}
-            pathOptions={{ color: "#2878c7", weight: 6, opacity: 0.95 }}
-          >
-            <Popup>Closure-aware route</Popup>
-          </Polyline>
+
+        {showClosure && closurePositions.length > 1 && (
+          <>
+            <Polyline
+              positions={closurePositions}
+              pathOptions={{ color: "#04101E", weight: 12, opacity: 1, lineCap: "round", lineJoin: "round" }}
+            />
+            <Polyline
+              positions={closurePositions}
+              pathOptions={{ color: "#3EE6FF", weight: 7, opacity: 1, lineCap: "round", lineJoin: "round", className: "recommended-route-glow" }}
+            >
+              <Tooltip sticky>Recommended route</Tooltip>
+            </Polyline>
+            <Marker
+              position={pointAtMidpoint(closurePositions)}
+              icon={routeLabel(
+                "RECOMMENDED",
+                `${closureRoute?.eta_minutes == null ? "ETA unavailable" : `${Number(closureRoute.eta_minutes).toFixed(1)} min`}, avoids flood`,
+                "#3EE6FF",
+              )}
+              interactive={false}
+            />
+          </>
         )}
-        {nodes.map((node) => (
-          <CircleMarker
-            key={node.id}
-            center={[node.lat, node.lng]}
-            radius={4}
-            pathOptions={{ color: "#475569", fillColor: "#fff", fillOpacity: 1, weight: 2 }}
+
+        {incidentNodeData && (
+          <Marker
+            position={[incidentNodeData.lat, incidentNodeData.lng]}
+            icon={markerIcon("incident-map-marker", "!")}
           >
-            <Popup>
-              <strong>{node.name}</strong><br />
-              {node.id}
-            </Popup>
-          </CircleMarker>
-        ))}
-        {incidentNode && nodeById.has(incidentNode) && (
-          <Marker position={[nodeById.get(incidentNode).lat, nodeById.get(incidentNode).lng]} icon={incidentIcon}>
-            <Popup>Incident location · {nodeById.get(incidentNode).name}</Popup>
+            <Tooltip permanent direction="right" offset={[18, 0]}>
+              <div className="map-tooltip-card incident-tooltip"><strong>INCIDENT</strong><span>{incidentLabel} · {incidentNodeData.name}</span></div>
+            </Tooltip>
           </Marker>
         )}
-        {baseNodeId && nodeById.has(baseNodeId) && (
-          <Marker position={[nodeById.get(baseNodeId).lat, nodeById.get(baseNodeId).lng]} icon={unitIcon}>
-            <Popup>Assigned unit base · {nodeById.get(baseNodeId).name}</Popup>
+        {unitNodeData && unitId && (
+          <Marker
+            position={[unitNodeData.lat, unitNodeData.lng]}
+            icon={markerIcon("unit-map-marker", escapeHtml(unitId))}
+          >
+            <Tooltip permanent direction="right" offset={[18, 0]}>
+              <div className="map-tooltip-card unit-tooltip"><strong>START</strong><span>Unit {unitId} base</span></div>
+            </Tooltip>
           </Marker>
         )}
       </MapContainer>
-      <div className="map-label">Graph-based simulation</div>
-      <div className="map-legend" aria-label="Map legend">
-        <span><i className="legend-line closed-line" />Closed road</span>
-        <span><i className="legend-line closure-line" />Closure-aware</span>
-        <span><i className="legend-line baseline-line" />Baseline</span>
-      </div>
+      <div className="map-label">GRAPH-BASED SIMULATION | {zoneName || graph?.zone_name || "Response zone"}</div>
     </div>
   );
 }

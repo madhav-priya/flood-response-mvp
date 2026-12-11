@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { computePlan, getGraph, getIncident } from "../api/client.js";
+import { IncidentQueuePanel, RouteSummaryPanel } from "../components/HudPanels.jsx";
 import MapView from "../components/MapView.jsx";
 import RouteToggle from "../components/RouteToggle.jsx";
 
@@ -55,8 +56,15 @@ function PlanPage() {
     }
   }
 
-  if (loading) return <div className="page-shell"><div className="card state-card"><span className="spinner" />Loading route plan…</div></div>;
-  if (!incident) return <div className="page-shell"><div className="alert alert-error" role="alert">{error || "Incident could not be loaded."}</div><Link to="/">Back to incident queue</Link></div>;
+  if (loading) return <div className="map-workspace"><div className="hud map-state"><span className="spinner" />Loading route plan…</div></div>;
+  if (!incident) {
+    return (
+      <div className="map-workspace">
+        <div className="hud map-state map-error" role="alert">{error || "Incident could not be loaded."}</div>
+        <Link className="hud map-back-link" to="/">Back to incident queue</Link>
+      </div>
+    );
+  }
 
   const routePlan = plan || incident.route_plan;
   const routing = incident.review?.final_triage?._routing || {};
@@ -69,98 +77,82 @@ function PlanPage() {
   const edgesById = new Map((graph?.edges || []).map((edge) => [edge.id, edge]));
 
   return (
-    <div className="page-shell plan-page">
-      <div className="breadcrumbs"><Link to="/">Incidents</Link><span>/</span><Link to={`/incident/${encodeURIComponent(id)}`}>Review</Link><span>/</span><span>Route plan</span></div>
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">{incident.scenario_id || "Custom report"} · Simulated route</div>
-          <h1>Route comparison</h1>
-          <p>Deterministic graph routes compare active closures with the unrestricted baseline.</p>
-        </div>
-        <div className="heading-actions">
-          <Link className="button button-secondary button-compact" to={`/incident/${encodeURIComponent(id)}/audit`}>View audit</Link>
-          {routePlan && <span className={`status-badge status-${incident.status}`}>{incident.status}</span>}
-        </div>
+    <div className="map-workspace plan-workspace">
+      <div className="map-stage" aria-label="Route comparison map">
+        <MapView
+          graph={graph}
+          plan={routePlan}
+          incidentId={incident.id}
+          incidentNodeId={routing.location_node_id}
+          activeClosureIds={closureIds}
+          routeMode={routeMode}
+          unitId={routePlan?.unit_id}
+          zoneName={graph?.zone_name}
+        />
       </div>
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
 
-      {!routePlan ? (
-        <section className="card empty-state">
-          <span className="empty-icon">↗</span>
-          <h2>No route plan yet</h2>
-          <p>{incident.status === "approved" ? "Compute a simulated route from the coordinator-approved details." : "This incident must be approved before a route can be calculated."}</p>
-          {incident.status === "approved" && <button className="button button-primary" onClick={handleCompute} disabled={computing}>{computing ? <><span className="spinner" />Computing…</> : "Compute simulated route"}</button>}
-        </section>
-      ) : (
-        <>
-          {crossed.length > 0 && (
-            <div className="route-warning" role="status">
-              <span className="warning-icon">!</span>
-              <strong>Baseline route crosses {crossed.length} closed {crossed.length === 1 ? "road" : "roads"}</strong>
-              <span>{crossed.map((edgeId) => edgesById.get(edgeId)?.road_name || edgeId).join(" · ")}</span>
+      <IncidentQueuePanel
+        incidents={[incident]}
+        activeIncidentId={incident.id}
+        closureCount={closureIds.length}
+      />
+
+      <aside className="hud hud-right route-panel">
+        <section className="hud-section">
+          <div className="panel-heading">
+            <h2>ROUTE PLAN</h2>
+            {routePlan && <span className={`status-badge status-${incident.status}`}>{incident.status}</span>}
+          </div>
+          {error && <div className="hud-message hud-error" role="alert">{error}</div>}
+          <RouteToggle value={routeMode} onChange={setRouteMode} />
+          {!routePlan ? (
+            <div className="hud-empty">
+              <p>{incident.status === "approved" ? "Compute a simulated route from the approved details." : "This incident must be approved before routing."}</p>
+              {incident.status === "approved" && (
+                <button className="button button-primary full-width" onClick={handleCompute} disabled={computing}>
+                  {computing ? <><span className="spinner" />Computing…</> : "COMPUTE ROUTE"}
+                </button>
+              )}
             </div>
-          )}
-          <div className="plan-layout">
-            <section className="card map-card">
-              <div className="section-heading map-section-heading">
-                <div>
-                  <div className="eyebrow">Synthetic road graph</div>
-                  <h2>Response area</h2>
-                </div>
-                <RouteToggle value={routeMode} onChange={setRouteMode} />
+          ) : (
+            <>
+              <div className="unit-summary">
+                <span>ASSIGNED RESPONSE UNIT</span>
+                <strong>{routePlan.unit_id || "No unit assigned"}</strong>
               </div>
-              <MapView
-                graph={graph}
-                plan={routePlan}
-                incidentNodeId={routing.location_node_id}
-                activeClosureIds={closureIds}
-                routeMode={routeMode}
-              />
-            </section>
-            <aside className="plan-sidebar">
-              <section className="card unit-card">
-                <div className="eyebrow">Assigned response unit</div>
-                <h2>{routePlan.unit_id || "No unit assigned"}</h2>
-                <p>Nearest available unit by closure-aware travel time.</p>
-              </section>
-              <section className="card route-metric-card">
-                <div className="route-metric-heading">
-                  <span className="route-color-dot closure-dot" />
-                  <h2>Closure-aware</h2>
-                </div>
-                {closureAware?.error && <p className="route-error">{closureAware.error}</p>}
-                <div className="metric-pair">
-                  <div><strong>{formatMinutes(closureAware?.eta_minutes)}</strong><span>estimated time</span></div>
-                  <div><strong>{formatDistance(closureAware?.distance_m)}</strong><span>distance</span></div>
-                </div>
-                <p className="route-status-good">Avoids all selected closures</p>
-              </section>
-              <section className="card route-metric-card baseline-metric-card">
-                <div className="route-metric-heading">
-                  <span className="route-color-dot baseline-dot" />
-                  <h2>Baseline</h2>
-                </div>
-                {baseline?.error && <p className="route-error">{baseline.error}</p>}
-                <div className="metric-pair">
-                  <div><strong>{formatMinutes(baseline?.eta_minutes)}</strong><span>estimated time</span></div>
-                  <div><strong>{formatDistance(baseline?.distance_m)}</strong><span>distance</span></div>
-                </div>
+              <div className="route-detail-card">
+                <h3>RECOMMENDED</h3>
+                {closureAware?.error && <p className="hud-error">{closureAware.error}</p>}
+                <dl>
+                  <div><dt>ETA</dt><dd>{formatMinutes(closureAware?.eta_minutes)}</dd></div>
+                  <div><dt>Distance</dt><dd>{formatDistance(closureAware?.distance_m)}</dd></div>
+                </dl>
+                <p className="route-good">Avoids all selected closures</p>
+              </div>
+              <div className="route-detail-card baseline-card">
+                <h3>STANDARD</h3>
+                {baseline?.error && <p className="hud-error">{baseline.error}</p>}
+                <dl>
+                  <div><dt>ETA</dt><dd>{formatMinutes(baseline?.eta_minutes)}</dd></div>
+                  <div><dt>Distance</dt><dd>{formatDistance(baseline?.distance_m)}</dd></div>
+                </dl>
                 {crossed.length > 0 ? (
                   <div className="crossed-list">
-                    <strong>Crosses {crossed.length} closed {crossed.length === 1 ? "road" : "roads"}</strong>
-                    <ul>{crossed.map((edgeId) => <li key={edgeId}>{edgesById.get(edgeId)?.road_name || edgeId} <small>({edgeId})</small></li>)}</ul>
+                    <strong>CROSSES {crossed.length} CLOSED ROAD{crossed.length === 1 ? "" : "S"}</strong>
+                    <ul>{crossed.map((edgeId) => <li key={edgeId}>{edgesById.get(edgeId)?.road_name || edgeId}</li>)}</ul>
                   </div>
-                ) : <p className="route-status-good">No active closures crossed</p>}
-              </section>
-              <section className="card assumptions-card">
-                <h2>Simulation assumptions</h2>
+                ) : <p className="route-good">No active closures crossed</p>}
+              </div>
+              <section className="assumptions">
+                <h3>SIMULATION ASSUMPTIONS</h3>
                 <ul>{(routePlan.assumptions || []).map((assumption) => <li key={assumption}>{assumption}</li>)}</ul>
               </section>
-              <Link className="button button-secondary full-width" to={`/incident/${encodeURIComponent(id)}`}>Back to review</Link>
-            </aside>
-          </div>
-        </>
-      )}
+            </>
+          )}
+        </section>
+      </aside>
+
+      <RouteSummaryPanel plan={routePlan} crossedCount={crossed.length} />
     </div>
   );
 }

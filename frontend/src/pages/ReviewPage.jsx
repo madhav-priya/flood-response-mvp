@@ -7,7 +7,8 @@ import {
   runTriage,
   submitReview,
 } from "../api/client.js";
-import StepProgress from "../components/StepProgress.jsx";
+import { IncidentQueuePanel, RouteSummaryPanel } from "../components/HudPanels.jsx";
+import MapView from "../components/MapView.jsx";
 import TriageCard from "../components/TriageCard.jsx";
 
 const emptyTriage = {
@@ -52,11 +53,6 @@ function suggestNode(locationText, nodes) {
 function scenarioClosures(graph, scenarioId) {
   const value = graph?.closures?.[scenarioId];
   return Array.isArray(value) ? value : [];
-}
-
-function routingInfo(review) {
-  const final = review?.final_triage || {};
-  return final._routing || {};
 }
 
 function ReviewPage() {
@@ -177,60 +173,50 @@ function ReviewPage() {
   }
 
   if (loading) {
-    return <div className="page-shell"><div className="card state-card"><span className="spinner" />Loading incident…</div></div>;
+    return <div className="map-workspace"><div className="hud map-state"><span className="spinner" />Loading incident…</div></div>;
   }
   if (!incident) {
-    return <div className="page-shell"><div className="alert alert-error" role="alert">{error || "Incident could not be loaded."}</div><Link to="/">Back to incident queue</Link></div>;
+    return (
+      <div className="map-workspace">
+        <div className="hud map-state map-error" role="alert">{error || "Incident could not be loaded."}</div>
+        <Link className="hud map-back-link" to="/">Back to incident queue</Link>
+      </div>
+    );
   }
 
   return (
-    <div className="page-shell">
-      <div className="breadcrumbs"><Link to="/">Incidents</Link><span>/</span><span>Review report</span></div>
-      <div className="page-heading review-page-heading">
-        <div>
-          <div className="eyebrow">{incident.scenario_id || "Custom report"} · Coordinator review</div>
-          <h1>Incident review</h1>
-          <p>Confirm the extracted details before any simulated route is calculated.</p>
-        </div>
-        <div className="heading-actions">
-          <Link className="button button-secondary button-compact" to={`/incident/${encodeURIComponent(id)}/audit`}>View audit</Link>
-          <span className={`status-badge status-${incident.status}`}>{incident.status}</span>
-        </div>
+    <div className="map-workspace review-workspace">
+      <div className="map-stage" aria-label="Incident review map">
+        <MapView
+          graph={graph}
+          incidentId={incident.id}
+          incidentNodeId={locationNodeId}
+          activeClosureIds={activeClosures}
+          routeMode="closure"
+          zoneName={graph?.zone_name}
+        />
       </div>
-      <StepProgress status={incident.status} />
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
 
-      <div className="review-grid">
-        <div className="review-column">
-          <section className="card report-detail-card">
-            <div className="eyebrow">Original report</div>
-            <p className="report-quote">{incident.report_text}</p>
-            <div className="incident-date">Received {new Date(incident.created_at).toLocaleString()}</div>
-          </section>
-          {suggestion ? (
-            <TriageCard triage={suggestion} uncertainFields={uncertainFields} />
-          ) : (
-            <section className="card no-triage-card">
-              <div className="eyebrow">AI extraction</div>
-              <h2>Triage has not been run</h2>
-              <p>Run the triage service to extract structured fields from this text report. It does not generate routes or coordinates.</p>
-              <button className="button button-primary" onClick={handleTriage} disabled={triaging}>
-                {triaging ? <><span className="spinner" />Running triage…</> : "Run triage"}
-              </button>
-            </section>
-          )}
-        </div>
+      <IncidentQueuePanel
+        incidents={[incident]}
+        activeIncidentId={incident.id}
+        closureCount={activeClosures.length}
+      />
 
-        <section className="card coordinator-card">
-          <div className="section-heading">
-            <div>
-              <div className="eyebrow">Coordinator controls</div>
-              <h2>Confirm and review</h2>
-            </div>
-            <span className="approval-mark" aria-hidden="true">✓</span>
+      <aside className="hud hud-right coordinator-panel">
+        <section className="hud-section">
+          <div className="panel-heading">
+            <h2>AGNES TRIAGE // AI SUGGESTION</h2>
+            <span className={`status-badge status-${incident.status}`}>{incident.status}</span>
           </div>
+          {error && <div className="hud-message hud-error" role="alert">{error}</div>}
           {suggestion ? (
-            <div className="coordinator-form">
+            <>
+              <TriageCard triage={suggestion} uncertainFields={uncertainFields} />
+              <div className="confidence-track" aria-label={`Confidence ${Math.round(Number(form.confidence || 0) * 100)} percent`}>
+                <span style={{ width: `${Math.round(Number(form.confidence || 0) * 100)}%` }} />
+              </div>
+              <div className="confidence-value">{Math.round(Number(form.confidence || 0) * 100)}% confidence</div>
               <TriageCard
                 value={form}
                 uncertainFields={form.uncertain_fields}
@@ -238,17 +224,14 @@ function ReviewPage() {
                 onChange={setForm}
               />
               <div className="form-field">
-                <label htmlFor="location-node">Confirm incident location on graph</label>
+                <label htmlFor="location-node">Incident location node</label>
                 <select id="location-node" value={locationNodeId} onChange={(event) => setLocationNodeId(event.target.value)}>
                   <option value="">Select a graph node</option>
                   {nodes.map((node) => <option value={node.id} key={node.id}>{node.name} ({node.id})</option>)}
                 </select>
-                <span className="helper-text">Prefilled using a deterministic text-to-node match. Confirm or change the selection.</span>
               </div>
-
               <fieldset className="closure-fieldset">
                 <legend>Active closed roads</legend>
-                <p className="helper-text">Select synthetic closures to remove from the response route.</p>
                 <div className="closure-list">
                   {edges.map((edge) => (
                     <label className="closure-option" key={edge.id}>
@@ -259,50 +242,44 @@ function ReviewPage() {
                   ))}
                 </div>
               </fieldset>
-
               <div className="form-field">
                 <label htmlFor="review-note">Coordinator note</label>
                 <textarea id="review-note" rows="3" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add context for this decision" />
               </div>
-
               {incident.status === "rejected" && (
-                <div className="alert alert-warning">This incident was rejected. Its previous decision remains in the audit history.</div>
+                <div className="hud-message hud-error">This incident was rejected. Its prior decision remains in the audit history.</div>
               )}
               {canReview && (
                 <div className="review-actions">
-                  <button className="button button-success" onClick={() => handleReview("approve")} disabled={Boolean(savingAction) || !locationNodeId}>
-                    {savingAction === "approve" ? "Saving…" : "Approve"}
+                  <button className="button button-primary" onClick={() => handleReview("approve")} disabled={Boolean(savingAction) || !locationNodeId}>
+                    {savingAction === "approve" ? "Saving…" : "APPROVE"}
                   </button>
-                  <button className="button button-primary" onClick={() => handleReview("revise")} disabled={Boolean(savingAction) || !locationNodeId}>
-                    {savingAction === "revise" ? "Saving…" : "Save revision"}
+                  <button className="button button-secondary" onClick={() => handleReview("revise")} disabled={Boolean(savingAction) || !locationNodeId}>
+                    {savingAction === "revise" ? "Saving…" : "REVISE"}
                   </button>
                   <button className="button button-danger-outline" onClick={() => handleReview("reject")} disabled={Boolean(savingAction)}>
-                    {savingAction === "reject" ? "Saving…" : "Reject"}
+                    {savingAction === "reject" ? "Saving…" : "REJECT"}
                   </button>
                 </div>
               )}
               {isApproved && (
-                <div className="approved-panel">
-                  <div className="approved-copy"><strong>Coordinator review complete</strong><span>Route computation uses the confirmed node and active closures.</span></div>
-                  <button className="button button-primary" onClick={handlePlan} disabled={planning}>
-                    {planning ? <><span className="spinner" />Computing…</> : "Compute simulated route"}
-                  </button>
-                </div>
+                <button className="button button-primary full-width" onClick={handlePlan} disabled={planning}>
+                  {planning ? <><span className="spinner" />Computing…</> : "COMPUTE SIMULATED ROUTE"}
+                </button>
               )}
-              {!canReview && !isApproved && incident.status === "new" && (
-                <p className="helper-text">Run triage before submitting a review.</p>
-              )}
-            </div>
+            </>
           ) : (
-            <div className="empty-inline">
-              <p>The coordinator form becomes available after triage completes.</p>
+            <div className="hud-empty">
+              <p>Triage has not been run.</p>
               <button className="button button-primary" onClick={handleTriage} disabled={triaging}>
-                {triaging ? <><span className="spinner" />Running triage…</> : "Run triage"}
+                {triaging ? <><span className="spinner" />Running triage…</> : "RUN TRIAGE"}
               </button>
             </div>
           )}
         </section>
-      </div>
+      </aside>
+
+      <RouteSummaryPanel showMetrics={false} />
     </div>
   );
 }
