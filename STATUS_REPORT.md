@@ -2,6 +2,8 @@
 
 Audit date: 2026-12-11
 
+This report is a historical baseline snapshot. Agnes wiring, retries, offline provenance, SQLite handling, CORS, review validation, setup, and current verification have since changed; use `HANDOVER.md` for current status and remaining work. Do not treat the risks and run commands below as current without checking that handover.
+
 Scope audited: `backend/app`, `backend/data`, `backend/scripts`, `backend/tests`, and `frontend/src`.
 
 Status definitions:

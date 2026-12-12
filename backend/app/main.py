@@ -1,6 +1,6 @@
 import json
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, AsyncGenerator
@@ -8,6 +8,7 @@ from typing import Any, AsyncGenerator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import FRONTEND_ORIGINS
 from app.db import get_conn, init_db
 from app.routers import audit, evaluation, incidents, plan, review, triage
 
@@ -25,7 +26,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(title="Flood Response MVP", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=FRONTEND_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -54,7 +55,7 @@ def _seed_demo_incidents() -> None:
     if not isinstance(scenarios, list):
         return
 
-    with get_conn() as connection:
+    with closing(get_conn()) as connection, connection:
         if connection.execute("SELECT 1 FROM incidents LIMIT 1").fetchone():
             return
 

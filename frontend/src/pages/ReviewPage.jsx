@@ -110,6 +110,7 @@ function ReviewPage() {
   }, [id]);
 
   const suggestion = incident?.triage_suggestion?.parsed;
+  const triageSource = incident?.triage_suggestion?.source_mode;
   const uncertainFields = incident?.triage_suggestion?.uncertain_fields || suggestion?.uncertain_fields || [];
   const canReview = incident?.status === "triaged";
   const isApproved = incident?.status === "approved" || incident?.status === "planned";
@@ -206,17 +207,26 @@ function ReviewPage() {
       <aside className="hud hud-right coordinator-panel">
         <section className="hud-section">
           <div className="panel-heading">
-            <h2>AGNES TRIAGE // AI SUGGESTION</h2>
+            <h2>INCIDENT TRIAGE // COORDINATOR REVIEW</h2>
             <span className={`status-badge status-${incident.status}`}>{incident.status}</span>
           </div>
           {error && <div className="hud-message hud-error" role="alert">{error}</div>}
           {suggestion ? (
             <>
-              <TriageCard triage={suggestion} uncertainFields={uncertainFields} />
-              <div className="confidence-track" aria-label={`Confidence ${Math.round(Number(form.confidence || 0) * 100)} percent`}>
-                <span style={{ width: `${Math.round(Number(form.confidence || 0) * 100)}%` }} />
-              </div>
-              <div className="confidence-value">{Math.round(Number(form.confidence || 0) * 100)}% confidence</div>
+              <TriageCard
+                triage={suggestion}
+                uncertainFields={uncertainFields}
+                sourceMode={triageSource}
+                sourceError={incident.triage_suggestion?.error}
+              />
+              {triageSource === "agnes_live" && (
+                <>
+                  <div className="confidence-track" aria-label={`Model-reported confidence ${Math.round(Number(form.confidence || 0) * 100)} percent`}>
+                    <span style={{ width: `${Math.round(Number(form.confidence || 0) * 100)}%` }} />
+                  </div>
+                  <div className="confidence-value">{Math.round(Number(form.confidence || 0) * 100)}% model-reported confidence (not calibrated)</div>
+                </>
+              )}
               <TriageCard
                 value={form}
                 uncertainFields={form.uncertain_fields}

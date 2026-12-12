@@ -1,4 +1,4 @@
-Last auto-updated: 2026-12-10T10:10:25Z
+Last updated: 2026-12-12
 
 # Flood Response MVP - Handover
 
@@ -14,6 +14,10 @@ A coordinator-facing planner for text reports about flooding and roadblocks. The
 
 ## How to run locally
 
+Windows setup is automated from the repository root with `.\setup.ps1`. It creates `backend/.venv`, installs Python requirements and the frontend lockfile, and creates the ignored `.env` from `.env.example` once. Start both loopback-only development servers with `.\start-local.ps1`; open `http://127.0.0.1:5173`. The API docs are at `http://127.0.0.1:8000/docs`. Close the two PowerShell server windows to stop them.
+
+The scripts require Python 3.12+ and Node.js 20+. They prefer Python 3.12 when available and otherwise use the active Python if it meets the minimum version. They do not expose the service to other computers on the network.
+
 Backend, from `flood-response-mvp/backend`:
 
 ```powershell
@@ -26,7 +30,30 @@ Frontend, from `flood-response-mvp/frontend`:
 npm run dev
 ```
 
-Copy `.env.example` to `.env` and set `AGNES_API_URL`, `AGNES_API_KEY`, `AGNES_MODEL`, `DB_PATH`, and `USE_CACHED_AGNES` as needed. The frontend reads `VITE_API_URL` from `frontend/.env.example`. The Agnes credentials are only needed once the Agnes client is implemented.
+Setup creates `.env` from `.env.example`; configure the Agnes URL, key, and model there for live triage. Never commit or share `.env` or put the Agnes key in frontend variables. The key is required by the official Agnes API and remains server-side. `DB_PATH` is resolved by the backend configuration.
+
+## Active work (2026-12-12)
+
+- [x] Add repeatable Windows setup for the Python virtual environment and `npm ci`.
+- [x] Add a local launcher that binds both servers to `127.0.0.1`.
+- [x] Run `setup.ps1`; it created the local Python environment, `.env`, and frontend dependencies successfully.
+- [x] Backend regression suite passes (14/14), including a full mocked incident-to-audit API workflow, routing, cache isolation, Agnes retries, CORS, and review validation.
+- [x] Frontend production build succeeds after `npm ci`.
+- [x] Frontend `npm audit` and `npm audit --omit=dev` both report 0 vulnerabilities.
+- [x] Pin the verified Python dependency set in `backend/requirements.txt` and confirm `pip check` finds no broken requirements.
+- [x] Upgrade React Router to 7.18.7 after npm reported advisories on v6; React 18 and Node 20 are supported by the selected v7 compatibility path.
+- [x] Configure the documented Agnes chat-completions adapter, HTTPS-only endpoint, key requirement, current endpoint/model defaults, bounded 429/5xx and invalid-output retries.
+- [x] Label live Agnes, exact-fixture cached demo, and offline rule fallback separately; custom reports cannot use cached fixture output.
+- [x] Validate triage resolution and graph node/closure IDs before approval; validate report size and restrict CORS to configured local origins.
+- [x] Exercise the full incident-to-route-and-audit workflow with mocked live triage; all API stages pass.
+- [x] Complete a browser-level custom-report workflow with live Agnes triage, coordinator revision, simulated route planning, and audit history.
+- [x] Verify the UI labels the actual Agnes response `LIVE AGNES RESPONSE` and preserves the live output beside the coordinator revision in the audit.
+- [x] Verify live Agnes authentication and response handling through the browser workflow using the local ignored `.env` key; the key was not printed or committed.
+- [ ] Restore map tiles by configuring a supported basemap provider/key or adding a no-tile graph fallback. Browser inspection showed CARTO returning `API KEY REQUIRED`; the current graph overlay only draws active closures and computed routes, so the map background appears blank without tiles.
+
+The Agnes API key exists only in the ignored local `.env`; it was not printed or committed. During the browser workflow, a custom report received a response labeled `LIVE AGNES RESPONSE`. Synthetic scenario fixtures, cached suggestions, and rule-based fallback remain separately labeled. Do not send the key through chat or commit it.
+
+The evaluation screen runs the checked-in cached synthetic cases; its accuracy values are fixture/demo metrics, not live Agnes benchmarks. The route planner uses the checked-in synthetic graph and unit fixtures, so it does not dispatch responders or provide operational navigation.
 
 ## Current status (MANUAL)
 
@@ -41,7 +68,7 @@ Copy `.env.example` to `.env` and set `AGNES_API_URL`, `AGNES_API_KEY`, `AGNES_M
 
 ### Backend services
 
-- [x] `agnes_client.py` - structured Agnes requests, bounded retries, and scenario cache fallback; request format needs docs verification.
+- [x] `agnes_client.py` - documented Agnes chat-completions request, bounded retries, exact-report fixture cache, and explicit offline fallback. Live authentication and UI response handling were verified in the browser workflow.
 - [x] `triage_validator.py` - normalizes triage and marks missing or uncertain fields.
 - [x] `routing.py` - graph-node matching and closure-aware versus baseline NetworkX routes.
 - [x] `evaluator.py` - fixed-order, cache-backed triage and route metrics.
@@ -230,12 +257,14 @@ Git history unavailable (this folder has no readable Git history).
 
 ## Known issues and next steps (MANUAL)
 
-- Adapt the isolated Agnes request/response function to the official Agnes API documentation and verify live credentials.
+- Configure a supported basemap provider/key or implement a no-tile graph fallback. Browser inspection showed CARTO returning `API KEY REQUIRED`; the current graph overlay only draws active closures and computed routes, so the map background appears blank without tiles.
+- Confirm hosted-demo environment configuration and secrets handling before deployment; the live Agnes check used the local ignored `.env` only.
 - Review the synthetic graph, closures, and speed assumptions with the coordinator; they are not real road or traffic data.
 - Confirm cached fallback behavior and hosted-demo environment configuration.
 
 ## Changelog (MANUAL)
 
+- 2026-12-12, Codex, Verified a full browser workflow using a custom report and live Agnes triage, coordinator correction, simulated route planning, and audit history. Identified the blank map's CARTO `API KEY REQUIRED` response; deferred map changes as requested.
 - 2026-12-10, Copilot, Implemented the responsive React coordinator dashboard, API client, triage/review workflow, map route comparison, evaluation and audit views, `frontend/src/App.jsx`, `frontend/src/api/client.js`, `frontend/src/components/MapView.jsx`, `frontend/src/components/RouteToggle.jsx`, `frontend/src/components/StepProgress.jsx`, `frontend/src/components/TriageCard.jsx`, `frontend/src/pages/AuditPage.jsx`, `frontend/src/pages/EvaluationPage.jsx`, `frontend/src/pages/IncidentQueue.jsx`, `frontend/src/pages/PlanPage.jsx`, `frontend/src/pages/ReviewPage.jsx`, `frontend/src/styles/index.css`, `HANDOVER.md`.
 - 2026-12-10, Copilot, Implemented Agnes triage with cache fallback, deterministic routing/evaluation, synthetic scenarios, and routing tests, `backend/app/services/agnes_client.py`, `backend/app/services/routing.py`, `backend/app/services/evaluator.py`, `backend/app/routers/triage.py`, `backend/app/routers/plan.py`, `backend/app/schemas.py`, `backend/app/db.py`, `backend/app/services/triage_validator.py`, `backend/app/services/audit_log.py`, `backend/data/road_graph.json`, `backend/data/closures.json`, `backend/data/units.json`, `backend/data/test_cases.json`, `backend/data/agnes_cache.json`, `backend/tests/test_routing.py`, `HANDOVER.md`.
 - 2026-12-10, Copilot, Added the self-maintaining handover and repository guidance, `HANDOVER.md`, `scripts/update_handover.py`, `.githooks/pre-commit`, `.vscode/tasks.json`, `.github/copilot-instructions.md`, `README.md`.

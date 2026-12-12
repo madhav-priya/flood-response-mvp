@@ -8,8 +8,8 @@ class TriageResult(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    hazard_type: Literal["flood", "roadblock", "other"]
-    severity: Literal["low", "medium", "high", "critical"]
+    hazard_type: Literal["flood", "roadblock", "other", "unknown"]
+    severity: Literal["low", "medium", "high", "critical", "unknown"]
     location_text: str
     road_blocked: bool | None
     blocked_roads: list[str]
@@ -21,7 +21,7 @@ class TriageResult(BaseModel):
 class IncidentCreate(BaseModel):
     """New incident report."""
 
-    report_text: str = Field(min_length=1)
+    report_text: str = Field(min_length=1, max_length=4000, strip_whitespace=True)
     scenario_id: str | None = None
 
 

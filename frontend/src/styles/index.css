@@ -173,6 +173,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--cyan); box-shado
 .triage-heading h2 { margin: 4px 0 8px; }
 .confidence-chip { display: grid; justify-items: end; color: var(--muted); font-size: 9px; }
 .confidence-chip strong { color: var(--cyan); font-size: 14px; }
+.triage-source { display: grid; gap: 4px; margin: 6px 0 12px; padding: 9px; border-left: 3px solid var(--cyan); background: rgba(62, 230, 255, .06); color: var(--muted); font-size: 10px; }
+.triage-source strong { color: var(--cyan); font-size: 10px; }
+.triage-source small { overflow-wrap: anywhere; color: var(--muted); }
+.triage-source-cached_demo { border-color: var(--gold); background: rgba(255, 197, 61, .06); }
+.triage-source-cached_demo strong { color: var(--gold); }
+.triage-source-rule_fallback { border-color: var(--red-soft); background: rgba(255, 59, 92, .06); }
+.triage-source-rule_fallback strong { color: var(--red-soft); }
 .triage-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .triage-field { display: grid; gap: 4px; min-width: 0; }
 .triage-field-wide { grid-column: 1 / -1; }

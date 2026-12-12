@@ -4,8 +4,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter
-from fastapi import HTTPException
+from fastapi import APIRouter, HTTPException
 
 from app.db import get_conn, row_to_dict
 from app.services.agnes_client import run_triage
@@ -38,11 +37,6 @@ def triage_incident(incident_id: str) -> dict[str, Any]:
             )
 
     raw_output, meta = run_triage(incident_id, incident["report_text"])
-    if meta.get("error") and not meta.get("used_cache"):
-        raise HTTPException(
-            status_code=502,
-            detail=f"Triage failed and no cached result is available: {meta['error']}",
-        )
     parsed = validate_triage(raw_output)
     parsed_json = parsed.model_dump(mode="json")
     suggestion = {
@@ -54,6 +48,8 @@ def triage_incident(incident_id: str) -> dict[str, Any]:
         "processing_ms": max(0, int(meta.get("processing_ms", 0))),
         "used_cache": int(bool(meta.get("used_cache", False))),
         "retries": max(0, int(meta.get("retries", 0))),
+        "source_mode": meta["source_mode"],
+        "tokens_used": max(0, int(meta.get("tokens_used", 0))),
         "error": meta.get("error"),
         "created_at": _utc_now(),
     }
@@ -62,10 +58,12 @@ def triage_incident(incident_id: str) -> dict[str, Any]:
             """
             INSERT INTO triage_suggestions (
                 id, incident_id, raw_json, parsed_json, uncertain_fields_json,
-                processing_ms, used_cache, retries, error, created_at
+                processing_ms, used_cache, retries, error, source_mode,
+                tokens_used, created_at
             ) VALUES (
                 :id, :incident_id, :raw_json, :parsed_json, :uncertain_fields_json,
-                :processing_ms, :used_cache, :retries, :error, :created_at
+                :processing_ms, :used_cache, :retries, :error, :source_mode,
+                :tokens_used, :created_at
             )
             """,
             suggestion,
@@ -76,7 +74,7 @@ def triage_incident(incident_id: str) -> dict[str, Any]:
         write_audit(
             incident_id,
             "triage_generated",
-            "agnes",
+            meta["source_mode"],
             None,
             raw_output,
             conn=connection,
@@ -89,7 +87,9 @@ def triage_incident(incident_id: str) -> dict[str, Any]:
         "parsed": parsed_json,
         "processing_ms": suggestion["processing_ms"],
         "used_cache": bool(suggestion["used_cache"]),
+        "source_mode": suggestion["source_mode"],
         "retries": suggestion["retries"],
+        "tokens_used": suggestion["tokens_used"],
         "error": suggestion["error"],
         "created_at": suggestion["created_at"],
     }

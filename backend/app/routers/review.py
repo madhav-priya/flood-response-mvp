@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from app.db import get_conn, row_to_dict
 from app.schemas import ReviewAction
 from app.services.audit_log import write_audit
+from app.services.routing import load_graph
 
 router = APIRouter()
 
@@ -60,6 +61,29 @@ def review_incident(incident_id: str, payload: ReviewAction) -> dict[str, Any]:
             final_triage = json.loads(suggestion["parsed_json"])
         else:
             final_triage = None
+
+        if final_triage is not None and (
+            final_triage["hazard_type"] == "unknown"
+            or final_triage["severity"] == "unknown"
+            or final_triage["road_blocked"] is None
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Resolve hazard, severity, and road status before approval.",
+            )
+
+        graph = load_graph()
+        if final_triage is not None and payload.location_node_id is None:
+            raise HTTPException(status_code=422, detail="Select a location node before approval.")
+        if payload.location_node_id is not None and payload.location_node_id not in graph:
+            raise HTTPException(status_code=422, detail="Location node is not in the road graph.")
+        edge_ids = {data["id"] for _, _, _, data in graph.edges(keys=True, data=True)}
+        invalid_closures = set(payload.active_closure_ids or []) - edge_ids
+        if invalid_closures:
+            raise HTTPException(
+                status_code=422,
+                detail="One or more closure IDs are not in the road graph.",
+            )
 
         stored_final = (
             {

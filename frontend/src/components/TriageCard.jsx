@@ -1,10 +1,12 @@
-const hazards = ["flood", "roadblock", "other"];
-const severities = ["low", "medium", "high", "critical"];
+const hazards = ["flood", "roadblock", "other", "unknown"];
+const severities = ["low", "medium", "high", "critical", "unknown"];
 
 function TriageCard({
   triage,
   value,
   uncertainFields,
+  sourceMode,
+  sourceError,
   editable = false,
   onChange,
 }) {
@@ -17,16 +19,24 @@ function TriageCard({
     <section className={`triage-card${editable ? " triage-card-editable" : ""}`}>
       <div className="triage-heading">
         <div>
-          <div className="eyebrow">AI triage suggestion</div>
+          <div className="eyebrow">Triage suggestion</div>
           <h2>{editable ? "Coordinator assessment" : "Suggested assessment"}</h2>
         </div>
-        {data.confidence !== undefined && data.confidence !== null && (
+        {sourceMode === "agnes_live" && data.confidence !== undefined && data.confidence !== null ? (
           <div className="confidence-chip">
             <strong>{Math.round(Number(data.confidence) * 100)}%</strong>
-            <span>confidence</span>
+            <span>model-reported confidence</span>
           </div>
-        )}
+        ) : sourceMode ? <div className="confidence-chip"><strong>Unscored</strong><span>not a live model score</span></div> : null}
       </div>
+
+      {sourceMode && sourceMode !== "unknown" && (
+        <div className={`triage-source triage-source-${sourceMode}`} role="status">
+          <strong>{sourceMode === "agnes_live" ? "LIVE AGNES RESPONSE" : sourceMode === "cached_demo" ? "CACHED SYNTHETIC DEMO" : "OFFLINE RULE FALLBACK"}</strong>
+          <span>{sourceMode === "agnes_live" ? "Model output; confidence is not calibrated." : sourceMode === "cached_demo" ? "Preset scenario result; this is not a live prediction." : "Keyword hints only. Severity and location remain unknown for coordinator review."}</span>
+          {sourceError && <small>{sourceError}</small>}
+        </div>
+      )}
 
       <div className="triage-fields">
         <div className="triage-field">

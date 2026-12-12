@@ -45,8 +45,9 @@ def validate_triage(raw_output: Any) -> TriageResult:
         "flood",
         "roadblock",
         "other",
+        "unknown",
     }:
-        hazard_type = "other"
+        hazard_type = "unknown"
         uncertain.append("hazard_type")
 
     severity = data.get("severity")
@@ -55,8 +56,9 @@ def validate_triage(raw_output: Any) -> TriageResult:
         "medium",
         "high",
         "critical",
+        "unknown",
     }:
-        severity = "low"
+        severity = "unknown"
         uncertain.append("severity")
 
     location_text = data.get("location_text")
@@ -115,8 +117,8 @@ def validate_triage(raw_output: Any) -> TriageResult:
         return TriageResult.model_validate(normalized)
     except (ValidationError, TypeError, ValueError):
         return TriageResult(
-            hazard_type="other",
-            severity="low",
+            hazard_type="unknown",
+            severity="unknown",
             location_text="",
             road_blocked=None,
             blocked_roads=[],

@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,7 @@ def row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:
 
 def init_db() -> None:
     """Create all application tables when they do not already exist."""
-    with get_conn() as connection:
+    with closing(get_conn()) as connection, connection:
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS incidents (
@@ -46,6 +47,8 @@ def init_db() -> None:
                 used_cache INTEGER NOT NULL,
                 retries INTEGER NOT NULL,
                 error TEXT,
+                source_mode TEXT NOT NULL DEFAULT 'agnes_live',
+                tokens_used INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS reviews (
@@ -81,3 +84,18 @@ def init_db() -> None:
             );
             """
         )
+        suggestion_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(triage_suggestions)")
+        }
+        if "source_mode" not in suggestion_columns:
+            connection.execute(
+                "ALTER TABLE triage_suggestions ADD COLUMN source_mode TEXT NOT NULL DEFAULT 'agnes_live'"
+            )
+            connection.execute(
+                "UPDATE triage_suggestions SET source_mode = 'cached_demo' WHERE used_cache = 1"
+            )
+        if "tokens_used" not in suggestion_columns:
+            connection.execute(
+                "ALTER TABLE triage_suggestions ADD COLUMN tokens_used INTEGER NOT NULL DEFAULT 0"
+            )
