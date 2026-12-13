@@ -1,26 +1,27 @@
 import { NavLink } from "react-router-dom";
 
+const statusLabels = {
+  new: "Needs review",
+  triaged: "Ready to review",
+  approved: "Review saved",
+  planned: "Route planned",
+  rejected: "Closed",
+};
+
 export function HudNavigation({ incidentId }) {
   return (
     <nav className="hud-nav" aria-label="Workspace navigation">
-      <NavLink to="/" end>Incidents</NavLink>
+      <NavLink to="/console" end>Incidents</NavLink>
       <NavLink to="/evaluation">Evaluation</NavLink>
       {incidentId && <NavLink to={`/incident/${encodeURIComponent(incidentId)}/audit`}>Audit</NavLink>}
     </nav>
   );
 }
 
-export function IncidentQueuePanel({ incidents = [], activeIncidentId, closureCount = 0 }) {
+export function IncidentQueuePanel({ incidents = [], activeIncidentId }) {
   const rows = activeIncidentId
     ? incidents.filter((incident) => incident.id === activeIncidentId)
     : incidents;
-  const active = rows[0];
-  const status = active?.status || "new";
-  const triaged = status !== "new";
-  const approved = status === "approved" || status === "planned";
-  const rejected = status === "rejected";
-  const planned = status === "planned";
-
   return (
     <aside className="hud hud-left">
       <HudNavigation incidentId={activeIncidentId} />
@@ -35,24 +36,15 @@ export function IncidentQueuePanel({ incidents = [], activeIncidentId, closureCo
                 to={`/incident/${encodeURIComponent(incident.id)}`}
               >
                 <span>
-                  <strong>{incident.id}</strong>
-                  <small>{incident.scenario_id || "Custom report"}</small>
+                  <strong>{(incident.report_text || "Incident report").slice(0, 62)}{(incident.report_text || "").length > 62 ? "…" : ""}</strong>
+                  <small>{statusLabels[incident.status] || "Open report"}</small>
                 </span>
-                <b className={`queue-status status-${incident.status}`}>{incident.status}</b>
               </NavLink>
             ))}
           </div>
         ) : (
-          <p className="hud-empty">No incidents available.</p>
+          <p className="hud-empty">No reports yet. Create one below.</p>
         )}
-      </section>
-      <section className="hud-section poll-panel">
-        <h2>GO / NO-GO POLL</h2>
-        <div className="poll-row"><span>Report intake</span><b className="poll-go">GO</b></div>
-        <div className="poll-row"><span>Agnes triage</span><b className={triaged ? "poll-go" : "poll-pending"}>{triaged ? "GO" : "PENDING"}</b></div>
-        <div className="poll-row"><span>Coordinator review</span><b className={rejected ? "poll-nogo" : approved ? "poll-go" : "poll-pending"}>{rejected ? "NO-GO" : approved ? "GO" : "HOLD"}</b></div>
-        <div className="poll-row"><span>Route plan</span><b className={planned ? "poll-go" : "poll-pending"}>{planned ? "GO" : "PENDING"}</b></div>
-        <div className="poll-row"><span>Road closures</span><b className="poll-nogo">{closureCount} ACTIVE</b></div>
       </section>
     </aside>
   );

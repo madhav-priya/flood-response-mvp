@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from app.db import get_conn, row_to_dict
 from app.schemas import RoutePlan
 from app.services.audit_log import write_audit
-from app.services.routing import compute_plan
+from app.services.routing import compute_plan, load_graph, match_location
 
 router = APIRouter()
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
@@ -29,12 +29,61 @@ def _load_json(filename: str) -> Any:
 
 @router.get("/graph")
 def get_graph() -> dict[str, Any]:
-    """Return road graph nodes, edges, and available closures for the map."""
-    graph = _load_json("road_graph.json")
+    """Return the clipped OSM network and demo closure presets."""
+    graph = _load_json("road_graph_osm.json")
     return {
+        "zone_name": graph.get("zone_name"),
         "nodes": graph.get("nodes", []),
         "edges": graph.get("edges", []),
-        "closures": _load_json("closures.json"),
+        "closures": {},
+        "source": graph.get("source"),
+        "extract_date": graph.get("extract_date"),
+        "disclaimer": graph.get("disclaimer"),
+    }
+
+
+@router.get("/demo-preview")
+def get_demo_preview() -> dict[str, Any]:
+    """Return a read-only sample triage and route using the current OSM graph."""
+    graph_data = _load_json("road_graph_osm.json")
+    location_text = "Bellandur Lake Road"
+    location_node_id, _ = match_location(location_text)
+    if location_node_id is None:
+        raise HTTPException(status_code=503, detail="Demo location is not available in the road graph.")
+
+    sample_incident = {"id": "landing-page-demo"}
+    sample_triage = {"location_text": location_text}
+    baseline = compute_plan(sample_incident, sample_triage, location_node_id, [])
+    path_nodes = baseline["baseline"]["node_ids"]
+    graph = load_graph()
+    path_edges = []
+    for source, target in zip(path_nodes, path_nodes[1:]):
+        path_edges.extend(
+            str(data["id"])
+            for data in (graph.get_edge_data(source, target) or {}).values()
+        )
+    if not path_edges:
+        raise HTTPException(status_code=503, detail="No sample route is available in the road graph.")
+
+    closure_id = path_edges[len(path_edges) // 2]
+    route_plan = compute_plan(sample_incident, sample_triage, location_node_id, [closure_id])
+    edge_by_id = {edge["id"]: edge for edge in graph_data.get("edges", [])}
+    sample_report = "Water is covering the service lane near Bellandur Lake Road. Vehicles cannot pass."
+    return {
+        "source": "synthetic demonstration sample; not an Agnes API response",
+        "report_text": sample_report,
+        "triage": {
+            "hazard_type": "flood",
+            "severity": "high",
+            "location_text": location_text,
+            "road_blocked": True,
+            "supporting_quote": "Vehicles cannot pass.",
+            "uncertain_fields": ["water depth", "number of people affected"],
+        },
+        "location_node_id": location_node_id,
+        "active_closure_ids": [closure_id],
+        "closure_road_name": edge_by_id.get(closure_id, {}).get("road_name", "Road closure"),
+        "route_plan": route_plan,
     }
 
 

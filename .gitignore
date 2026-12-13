@@ -2,6 +2,7 @@ node_modules/
 __pycache__/
 .env
 *.db
+backend/data/*.osm.pbf
 dist/
 venv/
 .venv/

@@ -11,14 +11,15 @@ LOCATION_MATCH_THRESHOLD = 0.55
 ASSUMPTIONS = [
     "Graph-based simulation, no real dispatch",
     "Travel time = length / assumed speed",
-    "Closures are synthetic scenario data",
+    "Closures and response unit locations are demo data",
 ]
 
 
 @lru_cache(maxsize=1)
 def load_graph() -> nx.MultiDiGraph:
-    """Load and cache the synthetic bidirectional road network."""
-    graph_data = json.loads((DATA_DIR / "road_graph.json").read_text(encoding="utf-8"))
+    """Load and cache the clipped OpenStreetMap driving network."""
+    graph_path = DATA_DIR / "road_graph_osm.json"
+    graph_data = json.loads(graph_path.read_text(encoding="utf-8"))
     graph = nx.MultiDiGraph(
         zone_name=graph_data.get("zone_name", ""),
         disclaimer=graph_data.get("disclaimer", ""),
@@ -257,11 +258,7 @@ def compute_plan(
                 f"Location matched deterministically to {location_node_id} (score {score:.2f})."
             )
 
-    scenario_id = incident.get("scenario_id")
-    scenario_closures = _load_closures().get(str(scenario_id), [])
-    closed_edge_ids = set(
-        active_closure_ids if active_closure_ids is not None else scenario_closures
-    )
+    closed_edge_ids = set(active_closure_ids or [])
     baseline_graph = graph
     closure_graph = _graph_without_closures(graph, closed_edge_ids)
 

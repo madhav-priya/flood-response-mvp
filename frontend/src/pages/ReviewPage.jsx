@@ -22,39 +22,6 @@ const emptyTriage = {
   uncertain_fields: [],
 };
 
-function normalized(value) {
-  return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-}
-
-function suggestNode(locationText, nodes) {
-  const query = normalized(locationText);
-  if (!query) return "";
-  const candidates = nodes.flatMap((node) =>
-    [node.name, ...(node.aliases || [])].map((label) => ({
-      id: node.id,
-      label: normalized(label),
-    })),
-  );
-  const exact = candidates.find((candidate) => candidate.label === query);
-  if (exact) return exact.id;
-
-  let best = null;
-  for (const candidate of candidates) {
-    if (candidate.label.length < 5) continue;
-    const queryWords = new Set(query.split(" "));
-    const labelWords = new Set(candidate.label.split(" "));
-    const shared = [...queryWords].filter((word) => labelWords.has(word)).length;
-    const score = shared / Math.max(queryWords.size, labelWords.size);
-    if ((!best || score > best.score) && score >= 0.45) best = { id: candidate.id, score };
-  }
-  return best?.id || "";
-}
-
-function scenarioClosures(graph, scenarioId) {
-  const value = graph?.closures?.[scenarioId];
-  return Array.isArray(value) ? value : [];
-}
-
 function ReviewPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -63,12 +30,15 @@ function ReviewPage() {
   const [form, setForm] = useState(emptyTriage);
   const [locationNodeId, setLocationNodeId] = useState("");
   const [activeClosures, setActiveClosures] = useState([]);
+  const [nodeSearch, setNodeSearch] = useState("");
+  const [closureSearch, setClosureSearch] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [triaging, setTriaging] = useState(false);
   const [savingAction, setSavingAction] = useState("");
   const [planning, setPlanning] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   async function refreshIncident() {
     const detail = await getIncident(id);
@@ -90,13 +60,12 @@ function ReviewPage() {
         const { _routing, ...triage } = final;
         const routing = _routing || {};
         setForm({ ...emptyTriage, ...triage });
+        setNodeSearch("");
         setLocationNodeId(
-          routing.location_node_id || suggestNode(triage.location_text, graphData.nodes || []),
+          routing.location_node_id || "",
         );
         setActiveClosures(
-          Array.isArray(routing.active_closure_ids)
-            ? routing.active_closure_ids
-            : scenarioClosures(graphData, detail.scenario_id),
+          Array.isArray(routing.active_closure_ids) ? routing.active_closure_ids : [],
         );
         setNote(detail.review?.note || "");
       })
@@ -113,20 +82,36 @@ function ReviewPage() {
   const triageSource = incident?.triage_suggestion?.source_mode;
   const uncertainFields = incident?.triage_suggestion?.uncertain_fields || suggestion?.uncertain_fields || [];
   const canReview = incident?.status === "triaged";
-  const isApproved = incident?.status === "approved" || incident?.status === "planned";
   const nodes = graph?.nodes || [];
   const edges = graph?.edges || [];
+  const roadGroups = Array.from(edges.reduce((groups, edge) => {
+    const name = (edge.road_name || "Unnamed road").trim();
+    if (!groups.has(name)) groups.set(name, { name, ids: [] });
+    groups.get(name).ids.push(edge.id);
+    return groups;
+  }, new Map()).values());
+  const nodeQuery = nodeSearch.trim().toLowerCase();
+  const filteredNodes = nodeQuery
+    ? nodes.filter((node) => `${node.name} ${(node.aliases || []).join(" ")}`.toLowerCase().includes(nodeQuery)).slice(0, 60)
+    : [];
+  const selectedNode = nodes.find((node) => node.id === locationNodeId);
+  const nodeOptions = selectedNode && !filteredNodes.some((node) => node.id === selectedNode.id)
+    ? [selectedNode, ...filteredNodes]
+    : filteredNodes;
+  const filteredRoadGroups = roadGroups.filter((road) => !closureSearch || road.name.toLowerCase().includes(closureSearch.toLowerCase())).slice(0, 80);
 
   async function handleTriage() {
     setTriaging(true);
     setError("");
+    setNotice("");
     try {
       await runTriage(id);
       const detail = await refreshIncident();
       const triage = detail.triage_suggestion?.parsed || emptyTriage;
       setForm({ ...emptyTriage, ...triage });
-      setLocationNodeId(suggestNode(triage.location_text, nodes));
-      setActiveClosures(scenarioClosures(graph, detail.scenario_id));
+      setNodeSearch("");
+      setLocationNodeId("");
+      setActiveClosures([]);
     } catch (triageError) {
       setError(triageError.message);
     } finally {
@@ -137,6 +122,7 @@ function ReviewPage() {
   async function handleReview(action) {
     setSavingAction(action);
     setError("");
+    setNotice("");
     try {
       await submitReview(id, {
         action,
@@ -145,7 +131,8 @@ function ReviewPage() {
         active_closure_ids: activeClosures,
         note,
       });
-      await refreshIncident();
+      const updatedIncident = await refreshIncident();
+      if (updatedIncident.status === "approved") setNotice("Review saved. You can now calculate a simulated route.");
     } catch (reviewError) {
       setError(reviewError.message);
     } finally {
@@ -165,11 +152,11 @@ function ReviewPage() {
     }
   }
 
-  function toggleClosure(edgeId) {
+  function toggleClosure(edgeIds) {
     setActiveClosures((current) =>
-      current.includes(edgeId)
-        ? current.filter((value) => value !== edgeId)
-        : [...current, edgeId],
+      edgeIds.every((edgeId) => current.includes(edgeId))
+        ? current.filter((value) => !edgeIds.includes(value))
+        : [...new Set([...current, ...edgeIds])],
     );
   }
 
@@ -180,7 +167,7 @@ function ReviewPage() {
     return (
       <div className="map-workspace">
         <div className="hud map-state map-error" role="alert">{error || "Incident could not be loaded."}</div>
-        <Link className="hud map-back-link" to="/">Back to incident queue</Link>
+        <Link className="hud map-back-link" to="/console">Back to incident queue</Link>
       </div>
     );
   }
@@ -195,38 +182,43 @@ function ReviewPage() {
           activeClosureIds={activeClosures}
           routeMode="closure"
           zoneName={graph?.zone_name}
+          onNodeSelect={(node) => {
+            if (!node) {
+              setError("Click closer to a road on the map, or search for a road name.");
+              return;
+            }
+            setLocationNodeId(node.id);
+            setNodeSearch(node.name);
+            setError("");
+          }}
         />
       </div>
 
-      <IncidentQueuePanel
-        incidents={[incident]}
-        activeIncidentId={incident.id}
-        closureCount={activeClosures.length}
-      />
-
-      <aside className="hud hud-right coordinator-panel">
+      <div className="review-sidebar">
+        <IncidentQueuePanel
+          incidents={[incident]}
+          activeIncidentId={incident.id}
+          closureCount={activeClosures.length}
+        />
+        <aside className="hud coordinator-panel">
         <section className="hud-section">
           <div className="panel-heading">
-            <h2>INCIDENT TRIAGE // COORDINATOR REVIEW</h2>
+          <h2>INCIDENT TRIAGE // COORDINATOR REVIEW</h2>
             <span className={`status-badge status-${incident.status}`}>{incident.status}</span>
           </div>
           {error && <div className="hud-message hud-error" role="alert">{error}</div>}
+          {notice && <div className="hud-message" role="status">{notice}</div>}
           {suggestion ? (
             <>
-              <TriageCard
-                triage={suggestion}
-                uncertainFields={uncertainFields}
-                sourceMode={triageSource}
-                sourceError={incident.triage_suggestion?.error}
-              />
-              {triageSource === "agnes_live" && (
-                <>
-                  <div className="confidence-track" aria-label={`Model-reported confidence ${Math.round(Number(form.confidence || 0) * 100)} percent`}>
-                    <span style={{ width: `${Math.round(Number(form.confidence || 0) * 100)}%` }} />
-                  </div>
-                  <div className="confidence-value">{Math.round(Number(form.confidence || 0) * 100)}% model-reported confidence (not calibrated)</div>
-                </>
-              )}
+              <details className="secondary-details">
+                <summary>View Agnes’s original suggestion</summary>
+                <TriageCard
+                  triage={suggestion}
+                  uncertainFields={uncertainFields}
+                  sourceMode={triageSource}
+                  sourceError={incident.triage_suggestion?.error}
+                />
+              </details>
               <TriageCard
                 value={form}
                 uncertainFields={form.uncertain_fields}
@@ -234,24 +226,29 @@ function ReviewPage() {
                 onChange={setForm}
               />
               <div className="form-field">
-                <label htmlFor="location-node">Incident location node</label>
+                <label htmlFor="location-search">Incident location on the graph</label>
+                <input id="location-search" value={nodeSearch} onChange={(event) => { setNodeSearch(event.target.value); setLocationNodeId(""); setError(""); }} placeholder="Search road names, or click the map" />
                 <select id="location-node" value={locationNodeId} onChange={(event) => setLocationNodeId(event.target.value)}>
-                  <option value="">Select a graph node</option>
-                  {nodes.map((node) => <option value={node.id} key={node.id}>{node.name} ({node.id})</option>)}
+                  <option value="">{nodeQuery ? "Select a matching graph node" : "Search a road name or click the map"}</option>
+                  {nodeOptions.map((node) => <option value={node.id} key={node.id}>{node.name} · {node.lat.toFixed(5)}, {node.lng.toFixed(5)}</option>)}
                 </select>
+                {nodeQuery && filteredNodes.length === 0 && <small className="hud-error">No named OSM node matches. Click near the incident on the map to select the closest road node.</small>}
+                <small>{locationNodeId ? `Selected: ${selectedNode?.name || "Road node"}` : "Search for a road or click within 180 m of a road on the map. Locations snap to OpenStreetMap nodes."}</small>
               </div>
-              <fieldset className="closure-fieldset">
-                <legend>Active closed roads</legend>
+              <details className="secondary-details">
+                <summary>Active closed roads</summary>
+                <p className="helper-text">Select only roads reported as closed. These are coordinator-entered demo inputs.</p>
+                <input aria-label="Filter roads" value={closureSearch} onChange={(event) => setClosureSearch(event.target.value)} placeholder="Search road names" />
                 <div className="closure-list">
-                  {edges.map((edge) => (
-                    <label className="closure-option" key={edge.id}>
-                      <input type="checkbox" checked={activeClosures.includes(edge.id)} onChange={() => toggleClosure(edge.id)} />
-                      <span>{edge.road_name}</span>
-                      <small>{edge.id}</small>
+                  {filteredRoadGroups.map((road) => (
+                    <label className="closure-option" key={road.name}>
+                      <input type="checkbox" checked={road.ids.every((edgeId) => activeClosures.includes(edgeId))} onChange={() => toggleClosure(road.ids)} />
+                      <span>{road.name}</span>
+                      <small>{road.ids.length} sections</small>
                     </label>
                   ))}
                 </div>
-              </fieldset>
+              </details>
               <div className="form-field">
                 <label htmlFor="review-note">Coordinator note</label>
                 <textarea id="review-note" rows="3" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add context for this decision" />
@@ -260,22 +257,25 @@ function ReviewPage() {
                 <div className="hud-message hud-error">This incident was rejected. Its prior decision remains in the audit history.</div>
               )}
               {canReview && (
-                <div className="review-actions">
-                  <button className="button button-primary" onClick={() => handleReview("approve")} disabled={Boolean(savingAction) || !locationNodeId}>
-                    {savingAction === "approve" ? "Saving…" : "APPROVE"}
+                <>
+                  <button className="button button-primary full-width" onClick={() => handleReview("revise")} disabled={Boolean(savingAction) || !locationNodeId}>
+                    {savingAction === "revise" ? "Saving review…" : "SAVE REVIEW"}
                   </button>
-                  <button className="button button-secondary" onClick={() => handleReview("revise")} disabled={Boolean(savingAction) || !locationNodeId}>
-                    {savingAction === "revise" ? "Saving…" : "REVISE"}
-                  </button>
-                  <button className="button button-danger-outline" onClick={() => handleReview("reject")} disabled={Boolean(savingAction)}>
-                    {savingAction === "reject" ? "Saving…" : "REJECT"}
-                  </button>
-                </div>
+                  <details className="secondary-details">
+                    <summary>Other action</summary>
+                    <button className="button button-danger-outline full-width" onClick={() => handleReview("reject")} disabled={Boolean(savingAction)}>
+                      Mark report as invalid
+                    </button>
+                  </details>
+                </>
               )}
-              {isApproved && (
+              {incident.status === "approved" && (
                 <button className="button button-primary full-width" onClick={handlePlan} disabled={planning}>
-                  {planning ? <><span className="spinner" />Computing…</> : "COMPUTE SIMULATED ROUTE"}
+                    {planning ? <><span className="spinner" />Computing…</> : "COMPUTE SIMULATED ROUTE"}
                 </button>
+              )}
+              {incident.status === "planned" && (
+                <Link className="button button-primary full-width" to={`/incident/${encodeURIComponent(id)}/plan`}>VIEW SIMULATED ROUTE</Link>
               )}
             </>
           ) : (
@@ -287,9 +287,9 @@ function ReviewPage() {
             </div>
           )}
         </section>
-      </aside>
-
-      <RouteSummaryPanel showMetrics={false} />
+        </aside>
+        <RouteSummaryPanel showMetrics={false} />
+      </div>
     </div>
   );
 }

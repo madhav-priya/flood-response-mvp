@@ -38,7 +38,7 @@ function AuditPage() {
     return <div className="hud-page"><div className="hud hud-content hud-state"><span className="spinner" />Loading audit history…</div></div>;
   }
   if (error) {
-    return <div className="hud-page"><div className="hud hud-content hud-state hud-error" role="alert">{error}</div><Link className="hud map-back-link" to="/">Back to incident queue</Link></div>;
+    return <div className="hud-page"><div className="hud hud-content hud-state hud-error" role="alert">{error}</div><Link className="hud map-back-link" to="/console">Back to incident queue</Link></div>;
   }
 
   return (

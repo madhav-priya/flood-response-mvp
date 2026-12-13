@@ -6,6 +6,11 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services.routing import load_graph
+
+
+def osm_test_node() -> str:
+    return next(iter(load_graph().nodes))
 
 
 class ApiWorkflowTests(unittest.TestCase):
@@ -46,7 +51,7 @@ class ApiWorkflowTests(unittest.TestCase):
                     f"/incidents/{incident_id}/review",
                     json={
                         "action": "approve",
-                        "location_node_id": "N12",
+                        "location_node_id": osm_test_node(),
                         "active_closure_ids": [],
                         "note": "Coordinator verified the report.",
                     },
@@ -92,7 +97,7 @@ class ApiWorkflowTests(unittest.TestCase):
                     f"/incidents/{incident_id}/review",
                     json={
                         "action": "approve",
-                        "location_node_id": "N12",
+                        "location_node_id": osm_test_node(),
                         "active_closure_ids": [],
                         "note": "Review unresolved fallback",
                     },
@@ -113,7 +118,7 @@ class ApiWorkflowTests(unittest.TestCase):
                             "confidence": 0.5,
                             "uncertain_fields": [],
                         },
-                        "location_node_id": "N12",
+                        "location_node_id": osm_test_node(),
                         "active_closure_ids": [],
                         "note": "Coordinator resolved the fallback manually.",
                     },

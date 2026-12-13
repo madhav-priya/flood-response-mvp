@@ -1,4 +1,4 @@
-export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+export const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 async function request(path, options = {}) {
   const method = options.method || "GET";
@@ -83,6 +83,10 @@ export function computePlan(id) {
 
 export function getGraph() {
   return request("/graph");
+}
+
+export function getDemoPreview() {
+  return request("/demo-preview");
 }
 
 export function runEvaluation() {

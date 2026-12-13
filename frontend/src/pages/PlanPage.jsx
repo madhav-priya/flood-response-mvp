@@ -61,7 +61,7 @@ function PlanPage() {
     return (
       <div className="map-workspace">
         <div className="hud map-state map-error" role="alert">{error || "Incident could not be loaded."}</div>
-        <Link className="hud map-back-link" to="/">Back to incident queue</Link>
+        <Link className="hud map-back-link" to="/console">Back to incident queue</Link>
       </div>
     );
   }
@@ -70,7 +70,7 @@ function PlanPage() {
   const routing = incident.review?.final_triage?._routing || {};
   const closureIds = Array.isArray(routing.active_closure_ids)
     ? routing.active_closure_ids
-    : graph?.closures?.[incident.scenario_id] || [];
+    : [];
   const baseline = routePlan?.baseline;
   const closureAware = routePlan?.closure_aware;
   const crossed = baseline?.closed_edges_crossed || [];
